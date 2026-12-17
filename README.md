@@ -1,5 +1,7 @@
 # x402 Bazaar Listing Monitor
 
+> **Work in progress.** Not open to new users. Existing monitoring continues on a best-effort basis, with no guarantee.
+
 Scheduled watchdog for x402 sellers: polls Coinbase CDP's public Bazaar discovery catalog for the
 resources you register and alerts when one drops out or comes back — instead of finding out from a
 revenue dip days later.
@@ -9,15 +11,13 @@ discoverable in CDP's Bazaar catalog. The discovery API has a recurring, publicl
 bug where a resource silently stops appearing despite confirmed settlements — sellers currently catch
 this only by manually re-running `GET /discovery/merchant?payTo=<address>` on their own schedule.
 
-This service automates that check: register your `payTo` address and the resource URLs you serve, and
-a scheduled poll diffs them against the live discovery catalog. State changes are recorded with
+This service automates that check for sellers already registered: a scheduled poll diffs their `payTo`
+address and resource URLs against the live discovery catalog. State changes are recorded with
 timestamps, so you have a durable history you can cite if you need to escalate to CDP support.
 
 ## MCP server
 
-**Endpoint:** `https://x402-listing-monitor.acjlabs.com/mcp` (streamable HTTP)
-
-One tool — no signup, no API key:
+The MCP server is a work in progress and not available for public use yet.
 
 ### `check_listing_health`
 
@@ -39,33 +39,10 @@ Base URL: `https://x402-listing-monitor.acjlabs.com`
 | method | path | purpose |
 | --- | --- | --- |
 | `GET` | `/health` | liveness check |
-| `POST` | `/register` | register a seller for scheduled polling |
 | `GET` | `/status` | read your own current status and recent alerts |
 | `POST` | `/poll` | run a poll immediately (counts only, see below) |
 
-### `POST /register`
-
-```json
-{
-  "sellerId": "your-slug",
-  "payTo": "0x0000000000000000000000000000000000000000",
-  "resources": ["https://api.example.com/your-resource"],
-  "alertWebhookUrl": "https://example.com/hook"
-}
-```
-
-- `sellerId` — 2–64 characters: letters, digits, `-`, `_`
-- `payTo` — `0x`-prefixed, 40 hex characters
-- `resources` — 1–200 `http(s)` URLs, no duplicates
-- `alertWebhookUrl` — optional. A public `https` URL; alerts on your plan are `POST`ed to it. IP-literal,
-  loopback, `.internal`/`.local` hosts and URLs carrying credentials are rejected.
-- `alertEmail` — optional, and **stored but not yet used**: email delivery is not enabled (see Status).
-
-Both contact fields are optional and registration succeeds without either. Supply neither and nothing is
-pushed to you — use `GET /status` below to check on your listings yourself.
-
-Resources are watched by self-declaration: the service checks what you tell it to check. A `sellerId`
-that already exists is rejected rather than overwritten.
+New registrations are closed.
 
 ### `GET /status`
 
@@ -142,8 +119,6 @@ answer.
 | resource dropped out of the catalog | free |
 | still missing after an indexing-lag grace period | free |
 | resource recovered | free |
-| registered payTo missing from the catalog entry | paid |
-| catalog quality/rank drop | paid |
 
 "Still missing" fires **once per miss streak**, from the first poll at which a resource has been absent
 for three or more consecutive polls — long enough that indexing lag is ruled out. It does not repeat
@@ -155,15 +130,12 @@ that is already past three consecutive misses **and has not yet been alerted for
 its one alert on the next poll. If the resource recovers and later drops out again, that is a new
 streak and it alerts again.
 
-Paid tiers also tighten the polling interval.
-
 ## Status
 
-Early release. The service is live and polling, and the recorded alert history is authoritative for
-what it has observed.
+Work in progress. Existing monitoring continues on a best-effort basis, with no guarantee.
 
-- **Webhook delivery is enabled.** Register an `https` `alertWebhookUrl` and alerts on your plan are
-  `POST`ed to it when a check produces one.
+- **Webhook delivery is enabled, with no promise of delivery.** Alerts are `POST`ed to a registered
+  `https` `alertWebhookUrl` when a check produces one.
 - **Email alerts are not enabled yet.** `alertEmail` is stored against your registration and nothing is
   sent to it.
 - **No contact is required.** `GET /status` gives you the same information on demand.
